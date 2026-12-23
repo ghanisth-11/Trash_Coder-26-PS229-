@@ -19,6 +19,13 @@ export class Priority {
     private readonly deals: Deals,
   ) {}
 
+  /** Finishes matching for lots left `priced` when a request was cut off midway. */
+  async recover() {
+    const stuck = await this.ctx.store.query('listings', [['status', '==', 'priced']], 100);
+    for (const listing of stuck) await this.assign(listing.id);
+    return stuck.length;
+  }
+
   /** Moves a `priced` listing to `assigned` (priority match) or `listed` (shop). */
   async assign(listingId: string) {
     return this.ctx.store.run(async (tx) => {

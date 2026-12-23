@@ -14,6 +14,7 @@ const MAX_SEND_ATTEMPTS = 5;
 const LEASE_MS = 60000;
 const MAX_BACKOFF_MS = 300000;
 const BATCH_SIZE = 30;
+const MAX_IDLE_POLL_MS = 15000;
 
 /**
  * Pickup IDs appear in API paths, which only accept [A-Za-z0-9_-]. OpenWA
@@ -66,6 +67,14 @@ export function nearestCollector(collectors: User[], session: Session) {
 }
 
 /**
+ * How long the worker waits before its next check. Every check costs Firestore
+ * reads even when nothing is queued, so an idle worker slows down to stay well
+ * inside the free daily quota, and speeds up again as soon as there is work.
+ */
+export const nextPollMs = (processed: number, previousMs: number, baseMs: number) =>
+  processed ? baseMs : Math.max(baseMs, Math.min(MAX_IDLE_POLL_MS, previousMs * 2));
+
+/**
  * The durable job queue. Inbound WhatsApp messages are stored before the
  * webhook acknowledges them, then processed in order per phone number. Replies
  * are queued in the same transaction and sent with leases and backoff.
@@ -100,13 +109,13 @@ export class JobQueue {
       const phone = job.payload.From!;
       const sessionId = createHash('sha256').update(phone).digest('hex');
       const session = await tx.get('whatsappSessions', sessionId);
-      const inbound = await tx.query('jobs', [['kind', '==', 'inbound']]);
-      const earlierPending = inbound.some(
+      // Inbound jobs go straight from pending to done, so older history is not read.
+      const waiting = await tx.query('jobs', [['status', '==', 'pending']]);
+      const earlierPending = waiting.some(
         (j) =>
+          j.kind === 'inbound' &&
           j.id !== job.id &&
           j.payload.From === phone &&
-          j.status !== 'done' &&
-          j.status !== 'failed' &&
           (j.createdAt < job.createdAt || (j.createdAt === job.createdAt && j.id < job.id)),
       );
       if (earlierPending) return;
@@ -195,7 +204,7 @@ export class JobQueue {
     return REPLIES.assigned(nearest.name, text);
   }
 
-  /** Processes due jobs: inbound conversations first in arrival order, then sends. */
+  /** Processes due jobs in arrival order and returns how many there were. */
   async tick() {
     const now = this.ctx.now();
     const [pending, processing] = await Promise.all([
@@ -210,6 +219,7 @@ export class JobQueue {
       if (candidate.kind === 'inbound') await this.inbound(candidate.id);
       else await this.deliver(candidate.id, now);
     }
+    return due.length;
   }
 
   /** At-least-once delivery with a lease, exponential backoff and a retry cap. */

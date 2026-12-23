@@ -1,7 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import type { Collection, Schema } from '../domain/index.js';
 import type { Filter, Store, Unit } from './store.js';
-// In-memory store for tests and offline local mode: serialized transactions with rollback and Firestore read-before-write enforcement.
+
+/** Rejects what Firestore rejects: undefined values and arrays directly inside arrays. */
+function assertStorable(value: unknown, path: string, inArray = false): void {
+  if (value === undefined) throw new Error(`Firestore cannot store undefined at ${path}`);
+  if (Array.isArray(value)) {
+    if (inArray) throw new Error(`Firestore cannot store nested arrays at ${path}`);
+    value.forEach((item, i) => assertStorable(item, `${path}[${i}]`, true));
+  } else if (value && typeof value === 'object') {
+    for (const [key, item] of Object.entries(value)) assertStorable(item, `${path}.${key}`);
+  }
+}
+
+// In-memory store for tests and offline local mode: serialized transactions with rollback, Firestore read-before-write enforcement and the same value rules.
 export class MemoryStore implements Store {
   private data = new Map<string, unknown>();
   private tail: Promise<unknown> = Promise.resolve();
@@ -59,10 +71,12 @@ export class MemoryStore implements Store {
         },
         set: (c, id, data) => {
           written = true;
+          assertStorable(data, `${c}/${id}`);
           this.data.set(`${c}/${id}`, structuredClone(data));
         },
         create: (c, id, data) => {
           written = true;
+          assertStorable(data, `${c}/${id}`);
           if (this.data.has(`${c}/${id}`)) throw new Error('Document already exists');
           this.data.set(`${c}/${id}`, structuredClone(data));
         },

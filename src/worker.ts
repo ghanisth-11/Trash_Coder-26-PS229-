@@ -1,6 +1,7 @@
 import { firebase } from './firebase.js';
 import { realIntegrations } from './integrations/index.js';
 import { createServices } from './services/index.js';
+import { nextPollMs } from './services/whatsapp.js';
 
 /**
  * Background worker: drains the WhatsApp job queue and re-runs priority
@@ -8,6 +9,7 @@ import { createServices } from './services/index.js';
  */
 const { store, config } = firebase();
 const services = createServices(store, realIntegrations());
+const RECOVER_EVERY_MS = 60_000;
 
 let stopping = false;
 for (const signal of ['SIGINT', 'SIGTERM'] as const)
@@ -16,13 +18,19 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const)
   });
 
 console.log('Kabadiwala Connect worker started');
+let wait = config.WORKER_POLL_MS;
+let recoverAt = 0;
 while (!stopping) {
+  let processed = 0;
   try {
-    await services.queue.tick();
-    const priced = await store.query('listings', [['status', '==', 'priced']], 100);
-    for (const listing of priced) await services.priority.assign(listing.id);
+    processed = await services.queue.tick();
+    if (Date.now() >= recoverAt) {
+      await services.priority.recover();
+      recoverAt = Date.now() + RECOVER_EVERY_MS;
+    }
   } catch {
     console.error('Worker iteration failed; will retry');
   }
-  if (!stopping) await new Promise((resolve) => setTimeout(resolve, config.WORKER_POLL_MS));
+  wait = nextPollMs(processed, wait, config.WORKER_POLL_MS);
+  if (!stopping) await new Promise((resolve) => setTimeout(resolve, wait));
 }

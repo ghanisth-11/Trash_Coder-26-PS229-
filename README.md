@@ -111,6 +111,8 @@ npm start
 npm run worker
 ```
 
+The worker checks the queue every `WORKER_POLL_MS` while messages arrive and slows to every 15 seconds when idle, which keeps it inside Firestore's free daily read quota. The API also finishes any lot left `priced` by a crash when it starts.
+
 Use Firebase client SDK sign-in (phone or email) to obtain ID tokens. Send `Authorization: Bearer <Firebase ID token>` on protected endpoints. The server verifies revocation and reads the Firestore role for every protected request. Public endpoints are `GET /health` and `GET /api/categories`. Buyer shop endpoints require the matching authenticated role. The OpenWA webhook instead requires a valid shared-secret header.
 
 Create a Firebase Auth user for the first administrator, then bootstrap its Firestore profile with server credentials:
@@ -129,7 +131,7 @@ For a video/demo environment, create one Firebase account for each role:
 npm run seed-demo
 ```
 
-The script writes to the Firebase project configured in `.env`. It creates a verified profile for every role below, plus three sample collector lots and two sample category lots. Running it again refreshes the accounts and any sample lot that is not in a deal; it never creates deals, prices or ledger records. Sign-in details are saved only to the git-ignored `.demo-accounts.json`.
+The script writes to the Firebase project configured in `.env`. It creates verified collector, aggregator and recycler profiles, plus three sample collector lots and two sample category lots with their source lots, sales and ledger entries. The QC operator and administrator accounts below are created only in offline local mode or on the emulator, because their passwords are public. Running it again refreshes the accounts and any sample lot that is not in a deal; apart from the sales behind those two category lots, it creates no deals or prices. Sign-in details are saved only to the git-ignored `.demo-accounts.json`.
 
 | Role                   | Email                   | Password        |
 | ---------------------- | ----------------------- | --------------- |
@@ -139,7 +141,7 @@ The script writes to the Firebase project configured in `.env`. It creates a ver
 | QC operator            | `operator@demo.local`   | `operator123`   |
 | Administrator          | `admin@demo.local`      | `admin123`      |
 
-These credentials are for demos only; do not reuse them outside a demo environment. Sign in as the demo administrator in the separate frontend to open `/admin`, where the protected API supplies platform statistics and account-verification controls.
+These credentials are for demos only; do not reuse them outside a demo environment. On a real project, create an administrator with `npm run bootstrap-admin`. In local mode, sign in as the demo administrator to open `/admin`, where the protected API supplies platform statistics and account-verification controls.
 
 ## Environment
 

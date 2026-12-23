@@ -1,6 +1,15 @@
 import type { Auth, UserRecord } from 'firebase-admin/auth';
-import type { Inventory, Listing, Role, User } from '../domain/index.js';
-import type { Store } from '../store/store.js';
+import {
+  isStaffRole,
+  totalPrice,
+  type Deal,
+  type Inventory,
+  type Listing,
+  type Role,
+  type User,
+} from '../domain/index.js';
+import { listingSummary } from '../services/deals.js';
+import type { Store, Unit } from '../store/store.js';
 
 /** Demo accounts. These passwords are for demos only; never reuse them. */
 export const demoAccounts = [
@@ -46,15 +55,25 @@ export const demoAccounts = [
   name: string;
   role: Role;
 }>;
-export type DemoKey = (typeof demoAccounts)[number]['key'];
+export type DemoAccount = (typeof demoAccounts)[number];
+export type DemoKey = DemoAccount['key'];
+/** The staff accounts are optional, because a public project must not have them. */
+export type DemoIds = Record<'collector' | 'aggregator' | 'recycler', string> &
+  Partial<Record<DemoKey, string>>;
+
+/** Demo accounts that are safe on a public site. Their passwords are in this repository. */
+export const publicDemoAccounts = demoAccounts.filter((a) => !isStaffRole(a.role));
 
 const hasCode = (error: unknown, code: string) =>
   typeof error === 'object' && error !== null && 'code' in error && error.code === code;
 
-/** Creates or refreshes each demo Auth account and returns their UIDs. */
-export async function ensureDemoIdentities(auth: Auth) {
-  const ids = {} as Record<DemoKey, string>;
-  for (const account of demoAccounts) {
+/** Creates or refreshes the given demo Auth accounts and returns their UIDs. */
+export async function ensureDemoIdentities(
+  auth: Auth,
+  accounts: readonly DemoAccount[] = demoAccounts,
+) {
+  const ids = {} as DemoIds;
+  for (const account of accounts) {
     const profile = {
       email: account.email,
       password: account.password,
@@ -113,30 +132,143 @@ const lots = [
     priceNote: 'Paper, plastic and some metal together. Needs sorting.',
   },
 ];
-const batches: Array<Pick<Inventory, 'id' | 'aggregatedCategory' | 'totalWeight' | 'askingPrice'>> =
-  [
-    {
-      id: 'demo-aggregator-paper-lot',
-      aggregatedCategory: 'paper',
-      totalWeight: 420,
-      askingPrice: 7140,
-    },
-    {
-      id: 'demo-aggregator-plastic-lot',
-      aggregatedCategory: 'plastic',
-      totalWeight: 260,
-      askingPrice: 14300,
-    },
-  ];
+/** Each batch lists the collector lots it was made from, already bought by the aggregator. */
+const batches = [
+  {
+    id: 'demo-aggregator-paper-lot',
+    aggregatedCategory: 'paper',
+    askingPrice: 7140,
+    sources: [
+      { id: 'demo-source-newspaper', name: 'Old newspapers', weight: 240, buyPrice: 12 },
+      { id: 'demo-source-office-paper', name: 'Office paper', weight: 180, buyPrice: 13 },
+    ],
+  },
+  {
+    id: 'demo-aggregator-plastic-lot',
+    aggregatedCategory: 'plastic',
+    askingPrice: 14300,
+    sources: [
+      { id: 'demo-source-pet-bottles', name: 'PET bottles', weight: 150, buyPrice: 42 },
+      { id: 'demo-source-hdpe-cans', name: 'HDPE cans', weight: 110, buyPrice: 40 },
+    ],
+  },
+];
+
+type LotDetails = Pick<
+  Listing,
+  | 'id'
+  | 'name'
+  | 'category'
+  | 'subType'
+  | 'condition'
+  | 'weight'
+  | 'quantity'
+  | 'buyPrice'
+  | 'sellPrice'
+  | 'priceNote'
+>;
+
+/** A listed collector lot with every other field at its default. */
+const demoListing = (
+  lot: LotDetails,
+  kabadiwalaId: string,
+  createdAt: string,
+  updatedAt: string,
+): Listing => ({
+  ...lot,
+  type: 'known',
+  status: 'listed',
+  kabadiwalaId,
+  middlemanId: null,
+  volume: 0,
+  photoUrl: [],
+  isEwaste: false,
+  needsOperatorQC: false,
+  aiDescription: '',
+  aiConfidence: 'high',
+  aiFailed: false,
+  aiPipeline: {
+    status: 'not_run',
+    model: 'demo-seed',
+    promptVersion: 'demo-seed-v1',
+    attemptedAt: null,
+    completedAt: null,
+    failureCode: null,
+    identification: null,
+    classification: null,
+    pricing: null,
+  },
+  keyComponents: [],
+  currency: 'INR',
+  marketTrend: 'stable',
+  priceUnit: 'per_kg',
+  finalPrice: null,
+  qcPriceLocked: false,
+  geo: delhi,
+  inventoryId: null,
+  dealId: null,
+  createdAt,
+  updatedAt,
+});
+
+/** The completed sale of a source lot to the aggregator, with its chat thread and ledger. */
+function writeSourceSale(tx: Unit, source: Listing, ids: DemoIds) {
+  const deal: Deal = {
+    id: source.dealId!,
+    listingId: source.id,
+    inventoryId: null,
+    sellerId: ids.collector,
+    buyerId: ids.aggregator,
+    sellerRole: 'kabadiwala',
+    buyerRole: 'middleman',
+    assignmentType: 'direct_offer',
+    agreedPrice: totalPrice(source, 'middleman'),
+    askingPrice: totalPrice(source, 'middleman'),
+    status: 'completed',
+    sellerApproved: true,
+    confirmations: [ids.collector, ids.aggregator],
+    lockedAt: source.createdAt,
+    completedAt: source.createdAt,
+    cancelledAt: null,
+    cancelledBy: null,
+    createdAt: source.createdAt,
+    summary: listingSummary(source),
+  };
+  tx.set('deals', deal.id, deal);
+  tx.set('chatThreads', deal.id, {
+    id: deal.id,
+    dealId: deal.id,
+    participantIds: [deal.sellerId, deal.buyerId],
+    operatorId: null,
+  });
+  for (const [userId, role, direction] of [
+    [deal.sellerId, deal.sellerRole, 'credit'],
+    [deal.buyerId, deal.buyerRole, 'debit'],
+  ] as const) {
+    const id = `${deal.id}_${direction}`;
+    tx.set('ledgerEntries', id, {
+      id,
+      userId,
+      role,
+      dealId: deal.id,
+      listingId: source.id,
+      amount: deal.agreedPrice,
+      direction,
+      ts: source.createdAt,
+      summary: deal.summary!,
+    });
+  }
+}
 
 /**
  * Writes verified profiles and demo shop lots. Lots already in a deal are left
  * untouched, so re-running never breaks an ongoing demo.
  */
-export async function seedDemoData(store: Store, ids: Record<DemoKey, string>) {
+export async function seedDemoData(store: Store, ids: DemoIds) {
   const now = new Date().toISOString();
   for (const account of demoAccounts) {
     const uid = ids[account.key];
+    if (!uid) continue;
     await store.run(async (tx) => {
       const current = await tx.get('users', uid);
       const user: User = {
@@ -164,55 +296,45 @@ export async function seedDemoData(store: Store, ids: Record<DemoKey, string>) {
     lots.forEach((lot, index) => {
       const existing = existingLots[index];
       if (existing?.dealId || existing?.status === 'sold') return;
-      const listing: Listing = {
-        ...lot,
-        type: 'known',
-        status: 'listed',
-        kabadiwalaId: ids.collector,
-        middlemanId: null,
-        volume: 0,
-        photoUrl: [],
-        isEwaste: false,
-        needsOperatorQC: false,
-        aiDescription: '',
-        aiConfidence: 'high',
-        aiFailed: false,
-        aiPipeline: {
-          status: 'not_run',
-          model: 'demo-seed',
-          promptVersion: 'demo-seed-v1',
-          attemptedAt: null,
-          completedAt: null,
-          failureCode: null,
-          identification: null,
-          classification: null,
-          pricing: null,
-        },
-        keyComponents: [],
-        currency: 'INR',
-        marketTrend: 'stable',
-        priceUnit: 'per_kg',
-        finalPrice: null,
-        qcPriceLocked: false,
-        geo: delhi,
-        inventoryId: null,
-        dealId: null,
-        createdAt: existing?.createdAt ?? now,
-        updatedAt: now,
-      };
-      tx.set('listings', listing.id, listing);
+      const createdAt = existing?.createdAt ?? now;
+      tx.set('listings', lot.id, demoListing(lot, ids.collector, createdAt, now));
     });
     batches.forEach((batch, index) => {
       const existing = existingBatches[index];
       if (existing?.dealId || existing?.status === 'sold') return;
-      tx.set('middlemanInventory', batch.id, {
-        ...batch,
-        sourcedFrom: [],
+      const createdAt = existing?.createdAt ?? now;
+      const inventory: Inventory = {
+        id: batch.id,
+        middlemanId: ids.aggregator,
+        sourcedFrom: batch.sources.map((s) => s.id),
+        aggregatedCategory: batch.aggregatedCategory,
+        totalWeight: batch.sources.reduce((sum, s) => sum + s.weight, 0),
+        askingPrice: batch.askingPrice,
         status: 'listed_to_recycler',
         dealId: null,
-        middlemanId: ids.aggregator,
-        createdAt: existing?.createdAt ?? now,
-      });
+        createdAt,
+      };
+      tx.set('middlemanInventory', batch.id, inventory);
+      for (const source of batch.sources) {
+        const details: LotDetails = {
+          ...source,
+          category: batch.aggregatedCategory,
+          subType: batch.aggregatedCategory,
+          condition: 'intact',
+          quantity: 1,
+          sellPrice: source.buyPrice + 4,
+          priceNote: 'Sold to an aggregator and added to a bulk lot.',
+        };
+        const listing: Listing = {
+          ...demoListing(details, ids.collector, createdAt, now),
+          status: 'sold',
+          middlemanId: ids.aggregator,
+          inventoryId: batch.id,
+          dealId: `${source.id}-deal`,
+        };
+        tx.set('listings', listing.id, listing);
+        writeSourceSale(tx, listing, ids);
+      }
     });
   });
 }
