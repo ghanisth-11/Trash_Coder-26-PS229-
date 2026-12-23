@@ -97,7 +97,7 @@ function Shop({ source }: { source: Source }) {
                     <b>{item.name}</b>
                     <span className="muted small">
                       {weight(item.weight)}
-                      {item.quantity > 1 ? ` · ${item.quantity} ${t('pcs')}` : ''}
+                      {item.quantity > 1 ? ` · ${item.quantity} ${source === 'middleman' ? t('source lots') : t('pcs')}` : ''}
                       {item.condition && item.condition !== 'unknown' ? ` · ${t(humanize(item.condition))}` : ''}
                       {item.createdAt ? ` · ${timeAgo(item.createdAt)}` : ''}
                     </span>
