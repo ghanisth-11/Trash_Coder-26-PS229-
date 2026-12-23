@@ -19,7 +19,7 @@ const schema = z.object({
   CLOUDINARY_API_SECRET: optional,
   CLOUDINARY_UPLOAD_PRESET: optional,
   GEMINI_API_KEY: optional,
-  GEMINI_MODEL: z.string().trim().min(1).default('gemini-2.5-flash'),
+  GEMINI_MODEL: z.string().trim().min(1).default('gemini-3.5-flash-lite'),
   OPENWA_API_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().url().optional()),
   OPENWA_API_KEY: optionalSecret,
   OPENWA_WEBHOOK_SECRET: optionalSecret,
