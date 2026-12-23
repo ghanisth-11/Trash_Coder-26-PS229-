@@ -44,6 +44,9 @@ function baseUrl() {
   return configured || 'http://localhost:3000';
 }
 
+/** The hosted API sleeps when idle. Calling it as the app opens has it awake by sign-in. */
+export const wakeApi = () => void fetch(`${baseUrl()}/api/categories`).catch(() => undefined);
+
 type Query = Record<string, string | number | undefined | null>;
 function withQuery(path: string, query?: Query) {
   const params = new URLSearchParams();

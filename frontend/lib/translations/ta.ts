@@ -9,6 +9,7 @@ export const ta: Record<string, string> = {
   'Try again': 'மீண்டும் முயற்சிக்கவும்',
   Logout: 'வெளியேறு',
   'Loading…': 'ஏற்றுகிறது…',
+  'The server is waking up. This can take up to a minute.': 'சர்வர் தொடங்குகிறது. இதற்கு ஒரு நிமிடம் வரை ஆகலாம்.',
   'Page not found': 'பக்கம் கிடைக்கவில்லை',
   'That page does not exist.': 'இந்தப் பக்கம் இல்லை.',
   'Go home': 'முகப்புக்குச் செல்',

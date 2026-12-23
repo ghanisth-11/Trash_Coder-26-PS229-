@@ -9,6 +9,7 @@ export const kn: Record<string, string> = {
   'Try again': 'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ',
   Logout: 'ಲಾಗ್ ಔಟ್',
   'Loading…': 'ಲೋಡ್ ಆಗುತ್ತಿದೆ…',
+  'The server is waking up. This can take up to a minute.': 'ಸರ್ವರ್ ಪ್ರಾರಂಭವಾಗುತ್ತಿದೆ. ಇದಕ್ಕೆ ಒಂದು ನಿಮಿಷದವರೆಗೆ ಬೇಕಾಗಬಹುದು.',
   'Page not found': 'ಪುಟ ಸಿಗಲಿಲ್ಲ',
   'That page does not exist.': 'ಈ ಪುಟ ಇಲ್ಲ.',
   'Go home': 'ಮುಖಪುಟಕ್ಕೆ ಹೋಗಿ',

@@ -9,6 +9,7 @@ export const bn: Record<string, string> = {
   'Try again': 'আবার চেষ্টা করুন',
   Logout: 'লগ আউট',
   'Loading…': 'লোড হচ্ছে…',
+  'The server is waking up. This can take up to a minute.': 'সার্ভার চালু হচ্ছে। এতে এক মিনিট পর্যন্ত লাগতে পারে।',
   'Page not found': 'পাতা পাওয়া যায়নি',
   'That page does not exist.': 'এই পাতাটি নেই।',
   'Go home': 'হোমে যান',

@@ -9,6 +9,7 @@ export const mr: Record<string, string> = {
   'Try again': 'पुन्हा प्रयत्न करा',
   Logout: 'लॉग आउट',
   'Loading…': 'लोड होत आहे…',
+  'The server is waking up. This can take up to a minute.': 'सर्व्हर सुरू होत आहे. याला एक मिनिट लागू शकतो.',
   'Page not found': 'पान सापडले नाही',
   'That page does not exist.': 'हे पान अस्तित्वात नाही.',
   'Go home': 'होमवर जा',

@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { LoaderCircle, LogOut, RotateCw } from 'lucide-react';
 import { AdminOverview } from '@/features/admin/overview';
 import { AdminPickups } from '@/features/admin/pickups';
@@ -60,12 +60,21 @@ const pages: Record<PageKey, React.ComponentType> = {
   adminPrices: AdminPrices,
 };
 
+const SLOW_AFTER_MS = 5000;
+
 function Splash({ label }: { label: string }) {
+  const t = useT();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
   return (
     <div className="splash" role="status">
       <Logo />
       <LoaderCircle className="spin" size={28} aria-hidden />
       <span>{label}</span>
+      {slow && <span className="muted small">{t('The server is waking up. This can take up to a minute.')}</span>}
     </div>
   );
 }

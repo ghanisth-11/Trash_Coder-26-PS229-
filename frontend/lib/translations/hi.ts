@@ -6,6 +6,7 @@ export const hi: Record<string, string> = {
   'Try again': 'फिर से कोशिश करें',
   Logout: 'लॉग आउट',
   'Loading…': 'लोड हो रहा है…',
+  'The server is waking up. This can take up to a minute.': 'सर्वर चालू हो रहा है। इसमें एक मिनट तक लग सकता है।',
   'Page not found': 'पेज नहीं मिला',
   'That page does not exist.': 'यह पेज मौजूद नहीं है।',
   'Go home': 'होम पर जाएं',

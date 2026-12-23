@@ -8,7 +8,7 @@ import {
   type User as FirebaseUser,
 } from 'firebase/auth';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, errorMessage } from './api';
+import { api, errorMessage, wakeApi } from './api';
 import { getFirebaseAuth } from './firebase';
 import type { Profile } from './types';
 
@@ -61,6 +61,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setStatus('error');
     }
   }, []);
+
+  useEffect(wakeApi, []);
 
   useEffect(() => {
     let auth;

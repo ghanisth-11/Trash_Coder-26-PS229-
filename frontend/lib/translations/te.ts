@@ -9,6 +9,7 @@ export const te: Record<string, string> = {
   'Try again': 'మళ్లీ ప్రయత్నించండి',
   Logout: 'లాగ్ అవుట్',
   'Loading…': 'లోడ్ అవుతోంది…',
+  'The server is waking up. This can take up to a minute.': 'సర్వర్ ప్రారంభమవుతోంది. దీనికి ఒక నిమిషం వరకు పట్టవచ్చు.',
   'Page not found': 'పేజీ కనబడలేదు',
   'That page does not exist.': 'ఈ పేజీ లేదు.',
   'Go home': 'హోమ్‌కు వెళ్లండి',
