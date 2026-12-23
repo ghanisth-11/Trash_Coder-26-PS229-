@@ -80,7 +80,7 @@ test('Cloudinary input validation rejects forged signatures and oversized images
     validateImageInput({ buffer: Buffer.alloc(8 * 1024 * 1024 + 1), mimetype: 'image/png' }),
   );
 });
-test('Gemini unwraps a one-item list and rejects a longer one', async () => {
+test('Gemini unwraps a one-item list, ignores extra fields and rejects a longer list', async () => {
   const originalFetch = globalThis.fetch;
   const originalKey = process.env.GEMINI_API_KEY;
   process.env.GEMINI_API_KEY = 'test-key';
@@ -99,8 +99,12 @@ test('Gemini unwraps a one-item list and rejects a longer one', async () => {
     );
   try {
     assert.equal((await realIntegrations().estimate('paper')).buyPrice, 10);
+    answer = { ...price, category: 'paper', details: 'x' };
+    const extra = await realIntegrations().estimate('paper');
+    assert.equal(extra.buyPrice, 10);
+    assert.equal('details' in extra, false);
     answer = [price, price];
-    await assert.rejects(realIntegrations().estimate('paper'));
+    await assert.rejects(realIntegrations().estimate('paper'), { code: 'INVALID_MODEL_RESPONSE' });
   } finally {
     globalThis.fetch = originalFetch;
     if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
@@ -152,8 +156,18 @@ test('Gemini rejects malformed structured output', async () => {
   process.env.GEMINI_API_KEY = 'test-key';
   globalThis.fetch = async () =>
     new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'not JSON' }] } }] }));
+  const unusable = { status: 503, code: 'INVALID_MODEL_RESPONSE' };
   try {
-    await assert.rejects(realIntegrations().estimate('paper'));
+    await assert.rejects(realIntegrations().estimate('paper'), unusable);
+    globalThis.fetch = async () => new Response(JSON.stringify({ promptFeedback: {} }));
+    await assert.rejects(realIntegrations().estimate('paper'), unusable);
+    globalThis.fetch = async () => {
+      throw new DOMException('timed out', 'TimeoutError');
+    };
+    await assert.rejects(realIntegrations().estimate('paper'), {
+      status: 503,
+      code: 'AI_UNAVAILABLE',
+    });
   } finally {
     globalThis.fetch = originalFetch;
     if (originalKey === undefined) delete process.env.GEMINI_API_KEY;

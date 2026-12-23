@@ -50,7 +50,11 @@ export function shopItem(listing: Listing, buyerRole: Role) {
 }
 
 function failureCode(error: unknown): AiPipeline['failureCode'] {
-  if (error instanceof AppError && error.code === 'AI_UNAVAILABLE') return 'AI_UNAVAILABLE';
+  if (
+    error instanceof AppError &&
+    (error.code === 'AI_UNAVAILABLE' || error.code === 'INVALID_MODEL_RESPONSE')
+  )
+    return error.code;
   if (error instanceof Error && /zod|json|parse|model response/i.test(error.message))
     return 'INVALID_MODEL_RESPONSE';
   if (error instanceof Error && /AI_UNAVAILABLE/i.test(error.message)) return 'AI_UNAVAILABLE';
