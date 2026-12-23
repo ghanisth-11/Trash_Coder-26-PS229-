@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { realIntegrations, validateImageInput } from '../src/integrations.js';
+import { realIntegrations, validateImageInput } from '../src/integrations/index.js';
 test('Gemini performs three ordered calls, passes images only to vision chains and forces copper QC', async () => {
   const originalFetch = globalThis.fetch;
   const originalKey = process.env.GEMINI_API_KEY;

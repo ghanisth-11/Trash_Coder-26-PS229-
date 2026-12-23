@@ -8,18 +8,21 @@
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "dev:worker": "tsx watch src/worker.ts",
+    "local": "tsx src/scripts/local.ts",
+    "local:auth": "firebase emulators:start --only auth --project demo-kabadiwala",
     "build": "tsc",
     "start": "node dist/server.js",
-    "worker": "tsx src/worker.ts",
+    "worker": "node dist/worker.js",
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "prebootstrap-admin": "npm run build",
-    "bootstrap-admin": "node dist/bootstrap-admin.js",
+    "bootstrap-admin": "node dist/scripts/bootstrap-admin.js",
     "preseed-demo": "npm run build",
-    "seed-demo": "node dist/seed-demo.js",
+    "seed-demo": "node dist/scripts/seed-demo.js",
     "test:emulator": "firebase emulators:exec --only firestore --project demo-kabadiwala \"tsx --test test/emulator.integration.ts\"",
-    "format": "prettier --write src test scripts README.md package.json tsconfig.json firebase.json firestore.indexes.json",
-    "format:check": "prettier --check src test scripts README.md package.json tsconfig.json firebase.json firestore.indexes.json"
+    "format": "prettier --write src test README.md package.json tsconfig.json firebase.json firestore.indexes.json",
+    "format:check": "prettier --check src test README.md package.json tsconfig.json firebase.json firestore.indexes.json"
   },
   "overrides": {
     "gaxios@^6.0.0": {

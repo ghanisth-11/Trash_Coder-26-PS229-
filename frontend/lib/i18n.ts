@@ -1,3 +1,10 @@
+import { bn } from './translations/bn';
+import { hi } from './translations/hi';
+import { kn } from './translations/kn';
+import { mr } from './translations/mr';
+import { ta } from './translations/ta';
+import { te } from './translations/te';
+
 export const languages = [
   { code: 'en', label: 'English', nativeLabel: 'English' },
   { code: 'hi', label: 'Hindi', nativeLabel: 'हिंदी' },
@@ -591,7 +598,13 @@ const translations: Record<AppLanguage, Partial<Dictionary>> = {
   },
 };
 
+/**
+ * UI text keyed by the English string. These cover the current screens and
+ * win over the older dictionaries above, which stay for any key they still own.
+ */
+const ui: Partial<Record<AppLanguage, Record<string, string>>> = { hi, mr, bn, ta, te, kn };
+
 export const translate = (language: AppLanguage, key: TranslationKey) =>
-  translations[language][key] ?? english[key] ?? key;
+  ui[language]?.[key] ?? translations[language][key] ?? english[key] ?? key;
 export const languageByCode = (language: AppLanguage) =>
   languages.find((item) => item.code === language) ?? languages[0];

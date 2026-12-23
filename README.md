@@ -15,6 +15,45 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
+### Offline local mode (no cloud accounts)
+
+Local mode runs the whole marketplace on your machine. It uses the Firebase Auth emulator for sign-in and keeps all data in memory, so nothing reaches a real Firebase project, Cloudinary, Gemini or WhatsApp. Data resets every time the API restarts.
+
+```powershell
+# Terminal 1: sign-in emulator on port 9099
+npm run local:auth
+```
+
+```powershell
+# Terminal 2: API on port 3000, with demo accounts and lots already created
+npm run local
+```
+
+```powershell
+# Terminal 3: web app on port 3001
+Set-Location -LiteralPath ".\frontend"
+$env:NEXT_PUBLIC_API_BASE_URL = "http://localhost:3000"
+$env:NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099"
+npm run dev -- -p 3001
+```
+
+The API prints the demo sign-ins when it starts. AI detection is off in local mode, so every e-waste photo goes to the operator QC queue, exactly as it does when Gemini fails in production.
+
+## Code layout
+
+| Path                  | What it holds                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------- |
+| `src/domain`          | Types, categories, pricing rules and errors. No I/O.                                  |
+| `src/services`        | Business rules, one file per area: listings, deals, inventory, QC, priority, WhatsApp |
+| `src/store`           | The transactional store interface, with Firestore and in-memory versions              |
+| `src/integrations`    | Cloudinary, Gemini and OpenWA clients                                                 |
+| `src/http`            | Express app, middleware and one route file per area                                   |
+| `src/scripts`         | Admin bootstrap, demo seed and offline local mode                                     |
+| `test`                | Business-rule, HTTP, WhatsApp, integration-client and Firestore emulator tests        |
+| `frontend/lib`        | API client, session, routes, translations and formatting                              |
+| `frontend/components` | App router, navigation shell and shared UI parts                                      |
+| `frontend/features`   | One folder per role or area, one file per screen                                      |
+
 ## Frontend integration
 
 The frontend is a separate Next.js application in `frontend/`. Its Firebase Web SDK configuration is public browser configuration, while all provider secrets remain in the root backend `.env`.
@@ -28,6 +67,18 @@ npm run dev -- -p 3001
 ```
 
 Keep the API running on port 3000 and open `http://localhost:3001`. The default local CORS allowlist already includes `http://localhost:3001`; restart the API if you change `CORS_ORIGINS`.
+
+Two optional settings help in development: `NEXT_PUBLIC_ENABLE_DEV_ROLE_SWITCH=true` shows one-tap demo accounts on the sign-in page, and `NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST` points sign-in at the Auth emulator. Leave both unset in production.
+
+Sign-in uses email and password. Creating an account creates the Firebase identity first; the onboarding page then creates its marketplace profile through `POST /api/auth/profile`. Middleman and recycler accounts stay pending until an administrator verifies them. After sign-in, each role sees its own screens:
+
+- **Collector:** sell a known material, scan e-waste with a photo, lots, deals, prices, pickups and ledger.
+- **Aggregator:** shop for collector lots, orders, inventory, processing of mixed and e-waste lots, category lots for recyclers, and ledger.
+- **Recycler:** shop for collector lots and aggregator category lots, orders, priority subscriptions, and ledger.
+- **QC operator:** claim, inspect, price and list the lots that need a manual check.
+- **Administrator:** overview, account verification and roles, pickups, reference prices, and the QC queue.
+
+Known lots are sent as multipart requests with an optional photo; e-waste lots require one. Category lots are always built from completed purchases, never typed in directly.
 
 ## Android app (Capacitor)
 
@@ -43,12 +94,12 @@ npm run cap:android
 
 The mobile bundle defaults to the deployed API URL. To use another API deployment, set `MOBILE_API_BASE_URL` before `npm run cap:sync`. For a Capacitor Android app, add `https://localhost` to the backend's `CORS_ORIGINS` environment variable.
 
-The sign-in page supports email/password. Creating an account creates the Firebase identity first, then creates its backend profile through `POST /api/auth/profile`. Middleman and recycler accounts remain pending until an administrator verifies them. The UI submits known collector lots as optional-photo multipart requests and e-waste lots as required-photo multipart requests. It does not create direct bulk lots: category lots must be built from processed inventory through the backend workflow.
+## Background worker and sign-in
 
-Run the durable background worker in a second terminal:
+Run the durable background worker in a second terminal (offline local mode already includes it):
 
 ```powershell
-npm run worker
+npm run dev:worker
 ```
 
 For a compiled deployment:
@@ -57,7 +108,7 @@ For a compiled deployment:
 npm run build
 npm start
 # Separate process, same environment:
-node dist/worker.js
+npm run worker
 ```
 
 Use Firebase client SDK sign-in (phone or email) to obtain ID tokens. Send `Authorization: Bearer <Firebase ID token>` on protected endpoints. The server verifies revocation and reads the Firestore role for every protected request. Public endpoints are `GET /health` and `GET /api/categories`. Buyer shop endpoints require the matching authenticated role. The OpenWA webhook instead requires a valid shared-secret header.
@@ -72,19 +123,20 @@ Normal users create a profile through `POST /api/auth/profile`. Self-registratio
 
 ### Local demo accounts
 
-For a video/demo environment, create one Firebase account for each role plus an administrator:
+For a video/demo environment, create one Firebase account for each role:
 
 ```powershell
 npm run seed-demo
 ```
 
-The script is idempotent. It creates verified Firestore profiles for the Collector, Aggregator, Recycler and Admin roles, retaining their profile IDs when it updates a prior local demo seed. It never creates sample listings, prices, deals or ledger records.
+The script writes to the Firebase project configured in `.env`. It creates a verified profile for every role below, plus three sample collector lots and two sample category lots. Running it again refreshes the accounts and any sample lot that is not in a deal; it never creates deals, prices or ledger records. Sign-in details are saved only to the git-ignored `.demo-accounts.json`.
 
 | Role                   | Email                   | Password        |
 | ---------------------- | ----------------------- | --------------- |
 | Collector (Kabadiwala) | `kabadiwala@demo.local` | `kabadiwala123` |
 | Middleman (Aggregator) | `middleman@demo.local`  | `middleman123`  |
 | Recycler               | `recycler@demo.local`   | `recycler123`   |
+| QC operator            | `operator@demo.local`   | `operator123`   |
 | Administrator          | `admin@demo.local`      | `admin123`      |
 
 These credentials are for demos only; do not reuse them outside a demo environment. Sign in as the demo administrator in the separate frontend to open `/admin`, where the protected API supplies platform statistics and account-verification controls.
@@ -142,17 +194,19 @@ Listings support JSON for known materials or multipart form data with optional `
 
 | Area      | Endpoints                                                                                                                                                                                                                                                                                                                   |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Auth      | `POST /api/auth/verify-token`, `POST /api/auth/profile`, `PATCH /api/auth/profile`, `POST /api/auth/set-role`                                                                                                                                                                                                               |
+| Auth      | `POST /api/auth/verify-token`, `GET /api/auth/me`, `POST /api/auth/profile`, `PATCH /api/auth/profile`, `POST /api/auth/set-role`                                                                                                                                                                                           |
 | Listings  | `POST /api/listings/known`, `POST /api/listings/ewaste`, `GET /api/listings/mine`, `GET /api/listings/:id`, `PATCH /api/listings/:id/manual`, `PATCH /api/listings/:id/price`, `DELETE /api/listings/:id`                                                                                                                   |
 | Middleman | `GET /api/middleman/collector-shop`, `POST /api/middleman/buy`, `POST /api/middleman/process`, `POST /api/middleman/aggregate`, `POST /api/middleman/list-to-recycler`, `GET /api/middleman/inventory`                                                                                                                      |
 | Recycler  | `GET /api/recycler/collector-shop`, `GET /api/recycler/middleman-shop`, `POST/GET /api/recycler/priority`, `POST /api/recycler/offer/listings/:id`, `POST /api/recycler/offer/inventory/:id`                                                                                                                                |
 | QC        | `GET /api/operator/tickets`, `POST /api/operator/tickets/:id/claim`, `PATCH /api/operator/tickets/:id`                                                                                                                                                                                                                      |
-| Deals     | `GET /api/deals`, `GET /api/deals/:id`, `POST /api/deals/:id/accept`, `POST /api/deals/:id/complete`, `GET/POST /api/deals/:id/chat`                                                                                                                                                                                        |
+| Deals     | `GET /api/deals`, `GET /api/deals/:id`, `POST /api/deals/:id/accept`, `POST /api/deals/:id/decline`, `POST /api/deals/:id/complete`, `GET/POST /api/deals/:id/chat`                                                                                                                                                         |
 | Personal  | `GET /api/ledger`, `GET /api/notifications`, `GET /api/pickups`, `PATCH /api/pickups/:id`                                                                                                                                                                                                                                   |
 | Admin     | `GET /api/admin/users?role=...`, `PATCH /api/admin/users/:uid/verify`, `PATCH /api/admin/users/:uid/role`, `GET /api/admin/listings`, `GET /api/admin/tickets`, `GET /api/admin/deals`, `GET /api/admin/stats`, `PATCH /api/admin/price/:category`, `DELETE /api/admin/listings/:id`, `PATCH /api/admin/pickups/:id/assign` |
-| Other     | `POST /api/whatsapp/openwa/webhook`, `GET /api/price/:category`, `GET /api/categories`                                                                                                                                                                                                                                      |
+| Other     | `POST /api/whatsapp/openwa/webhook`, `GET /api/prices`, `GET /api/price/:category`, `GET /api/categories`                                                                                                                                                                                                                   |
 
 The brief specifies two indistinguishable `/api/recycler/offer/:id` routes. Use the explicit routes above. The short form is also supported, resolving a unique listing or inventory ID and rejecting collisions.
+
+Deal states: an offer at or above the asking total is `locked` at once. A lower offer stays `offered` until the seller accepts it, and either party can decline it, which makes the deal `cancelled` and returns the lot to its shop. A priority match is already approved by the seller and locks when the recycler accepts. Once both parties confirm the handover, a locked deal becomes `completed` and writes one credit and one debit ledger entry.
 
 Both shops accept `category`, `minPrice`, and `maxPrice`; Collector Shop also accepts `lat` + `lng` + `radiusKm` together. Collector Shop returns only collector listings. Middleman Shop returns only listed aggregator batches. Recyclers cannot buy a collector mixed lot or e-waste directly; `/api/middleman/process` records middleman inspection and categorized weighed outputs before aggregation. Shop access and offers are role-checked by the API.
 
@@ -210,7 +264,7 @@ curl "$BASE/api/middleman/collector-shop?lat=28.6&lng=77.2&radiusKm=20" -H "Auth
 ## Transaction guarantees and recovery
 
 - Creating an offer atomically reserves the item and creates its deal and chat thread. `assigned` is an explicit state, resolving the missing state in the PRD's abbreviated lifecycle. Reserved items disappear from the shop.
-- Sellers approve below-asking offers before buyers lock them. Both original parties must confirm completion. Completion writes both immutable ledger entries and sold state in one transaction. Repeated confirmations are idempotent. There is no payment gateway or automatic money transfer.
+- A below-asking offer locks when the seller accepts it. Both original parties must confirm completion. Completion writes both immutable ledger entries and sold state in one transaction. Repeated confirmations are idempotent. There is no payment gateway or automatic money transfer.
 - Operator QC price is a total, cannot change through chat or offers, and only admin can reprice an unreserved listing. Existing reserved/completed trades cannot be repriced, even by admin.
 - Priority uses active, unexpired subscriptions belonging to verified recyclers; tier 3 wins, then oldest subscription, then stable ID. Assignment is transactional. The worker recovers any `priced` listing left between QC commit and assignment if a request/process failed.
 - Gemini makes exactly three sequential calls to `GEMINI_MODEL` (default `gemini-2.5-flash`): vision description, vision plus description classification, then text pricing. Structured output is validated. Listings preserve the original Cloudinary image URL plus validated stage output, confidence, model/prompt version, timestamps and sanitized fallback state in `aiPipeline`. E-waste, copper/PCB/high-value metal are forced to QC. Any AI failure creates a manual-review QC ticket rather than losing the listing. Cloudinary upload failures return an explicit error. Known listings without rates and unavailable AI persist as drafts, recoverable via `PATCH /api/listings/:id/manual`.

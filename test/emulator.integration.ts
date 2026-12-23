@@ -9,10 +9,10 @@ import {
 import { doc, getDoc, setDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { initializeApp, deleteApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import { FirestoreStore } from '../src/store.js';
-import { Marketplace } from '../src/marketplace.js';
-import type { Actor, User } from '../src/domain.js';
-import type { Integrations } from '../src/integrations.js';
+import { FirestoreStore } from '../src/store/firestore.js';
+import { createServices } from '../src/services/index.js';
+import type { Actor, User } from '../src/domain/index.js';
+import type { Integrations } from '../src/integrations/index.js';
 
 test('Firestore emulator: rules and transaction invariants', async (t) => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST, 'Run via npm run test:emulator');
@@ -55,13 +55,13 @@ test('Firestore emulator: rules and transaction invariants', async (t) => {
     },
     send: async () => {},
   };
-  const market = new Marketplace(store, integrations);
+  const services = createServices(store, integrations);
   try {
     await environment.clearFirestore();
     await store.run(async (tx) => {
       for (const user of users) tx.create('users', user.id, user);
     });
-    const listing = (await market.createKnown(actor('seller'), {
+    const listing = (await services.listings.createKnown(actor('seller'), {
       category: 'paper',
       name: 'Paper',
       weight: 10,
@@ -88,8 +88,8 @@ test('Firestore emulator: rules and transaction invariants', async (t) => {
     let dealId = '';
     await t.test('competing real Firestore transactions create one reservation', async () => {
       const results = await Promise.allSettled([
-        market.offer(actor('buyer'), 'listings', listing.id, 150),
-        market.offer(actor('buyer2'), 'listings', listing.id, 150),
+        services.deals.offer(actor('buyer'), 'listings', listing.id, 150),
+        services.deals.offer(actor('buyer2'), 'listings', listing.id, 150),
       ]);
       assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
       const deals = await store.query('deals');
@@ -98,11 +98,11 @@ test('Firestore emulator: rules and transaction invariants', async (t) => {
     });
     await t.test('repeated real completion creates exactly two ledger documents', async () => {
       const deal = (await store.get('deals', dealId))!;
-      await market.accept(actor(deal.buyerId), dealId);
-      await market.complete(actor('seller'), dealId);
+      await services.deals.accept(actor(deal.buyerId), dealId);
+      await services.deals.complete(actor('seller'), dealId);
       await Promise.all([
-        market.complete(actor(deal.buyerId), dealId),
-        market.complete(actor(deal.buyerId), dealId),
+        services.deals.complete(actor(deal.buyerId), dealId),
+        services.deals.complete(actor(deal.buyerId), dealId),
       ]);
       assert.equal((await store.query('ledgerEntries')).length, 2);
       const seller = environment.authenticatedContext('seller').firestore();
