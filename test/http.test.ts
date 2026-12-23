@@ -8,7 +8,7 @@ const as = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 test('health and categories are public; everything else needs a token', async () => {
   const { app } = await setup();
-  await request(app).get('/health').expect(200, { status: 'ok' });
+  await request(app).get('/health').expect(200, { status: 'ok', version: 'local' });
   const categories = await request(app).get('/api/categories').expect(200);
   assert.ok(categories.body.categories.includes('ram-storage'));
   await request(app).get('/api/deals').expect(401);

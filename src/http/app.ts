@@ -54,7 +54,8 @@ export function createApp(deps: AppDependencies) {
   app.use(requestId, requestLog);
 
   app.get('/health', (_req, res) => {
-    res.json({ status: 'ok' });
+    // Render sets the commit, so a deploy can be confirmed from outside.
+    res.json({ status: 'ok', version: process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? 'local' });
   });
 
   app.use('/api', apiLimit);
