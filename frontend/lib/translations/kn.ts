@@ -121,6 +121,7 @@ export const kn: Record<string, string> = {
   Email: 'ಇಮೇಲ್',
   Password: 'ಪಾಸ್‌ವರ್ಡ್',
   'At least 6 characters.': 'ಕನಿಷ್ಠ 6 ಅಕ್ಷರಗಳು.',
+  'Try a demo account': 'ಡೆಮೊ ಖಾತೆಯನ್ನು ಪ್ರಯತ್ನಿಸಿ',
   'Demo accounts': 'ಡೆಮೊ ಖಾತೆಗಳು',
   'That email and password do not match.': 'ಈ ಇಮೇಲ್ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ.',
   'No account uses that email. Create one instead.': 'ಈ ಇಮೇಲ್‌ನಲ್ಲಿ ಖಾತೆ ಇಲ್ಲ. ಹೊಸ ಖಾತೆ ರಚಿಸಿ.',

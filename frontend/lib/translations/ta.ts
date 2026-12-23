@@ -122,6 +122,7 @@ export const ta: Record<string, string> = {
   Email: 'மின்னஞ்சல்',
   Password: 'கடவுச்சொல்',
   'At least 6 characters.': 'குறைந்தது 6 எழுத்துகள்.',
+  'Try a demo account': 'டெமோ கணக்கை முயற்சிக்கவும்',
   'Demo accounts': 'டெமோ கணக்குகள்',
   'That email and password do not match.': 'இந்த மின்னஞ்சலும் கடவுச்சொல்லும் பொருந்தவில்லை.',
   'No account uses that email. Create one instead.':

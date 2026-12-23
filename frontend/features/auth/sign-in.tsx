@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { KeyRound, LogIn, UserPlus } from 'lucide-react';
+import { Archive, KeyRound, LogIn, PlayCircle, Recycle, Truck, UserPlus } from 'lucide-react';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { Logo } from '@/components/shell';
 import { Button, Field, Notice, Segmented } from '@/components/ui';
@@ -9,15 +9,29 @@ import { usingAuthEmulator } from '@/lib/firebase';
 import { useT } from '@/lib/language';
 import { authErrorMessage, useSession } from '@/lib/session';
 
-/** Demo accounts created by `npm run seed-demo` (or automatically in local mode). */
+/**
+ * One-tap demo sign-ins, one per marketplace role, shown to everyone. The
+ * accounts are created by `npm run seed-demo` (or automatically in local mode).
+ */
 const demoAccounts = [
-  { label: 'Collector', email: 'kabadiwala@demo.local', password: 'kabadiwala123' },
-  { label: 'Aggregator', email: 'middleman@demo.local', password: 'middleman123' },
-  { label: 'Recycler', email: 'recycler@demo.local', password: 'recycler123' },
-  { label: 'QC Operator', email: 'operator@demo.local', password: 'operator123' },
-  { label: 'Administrator', email: 'admin@demo.local', password: 'admin123' },
+  { label: 'Collector', email: 'kabadiwala@demo.local', password: 'kabadiwala123', icon: Truck },
+  { label: 'Aggregator', email: 'middleman@demo.local', password: 'middleman123', icon: Archive },
+  { label: 'Recycler', email: 'recycler@demo.local', password: 'recycler123', icon: Recycle },
 ];
-const showDemo = usingAuthEmulator || process.env.NEXT_PUBLIC_ENABLE_DEV_ROLE_SWITCH === 'true';
+/**
+ * Staff accounts can change other people's data, so they are for development
+ * only. The NODE_ENV check keeps them out of the production bundle entirely.
+ */
+const staffAccounts =
+  process.env.NODE_ENV === 'production'
+    ? []
+    : [
+        { label: 'QC Operator', email: 'operator@demo.local', password: 'operator123' },
+        { label: 'Administrator', email: 'admin@demo.local', password: 'admin123' },
+      ];
+const showStaff =
+  staffAccounts.length > 0 &&
+  (usingAuthEmulator || process.env.NEXT_PUBLIC_ENABLE_DEV_ROLE_SWITCH === 'true');
 
 export function SignIn() {
   const t = useT();
@@ -38,6 +52,13 @@ export function SignIn() {
       setError(t(authErrorMessage(reason)));
       setBusy(false);
     }
+  }
+
+  function enterDemo(account: { email: string; password: string }) {
+    setMode('signIn');
+    setEmail(account.email);
+    setPassword(account.password);
+    void submit(account.email, account.password, 'signIn');
   }
 
   return (
@@ -107,24 +128,38 @@ export function SignIn() {
               {mode === 'signIn' ? t('Sign in') : t('Create account')}
             </Button>
           </form>
-          {showDemo && (
+          <section className="demo" aria-labelledby="demo-title">
+            <p id="demo-title">
+              <PlayCircle size={15} aria-hidden /> {t('Try a demo account')}
+            </p>
+            <div className="demo-grid">
+              {demoAccounts.map(({ icon: Icon, ...account }) => (
+                <button
+                  key={account.email}
+                  type="button"
+                  className="demo-card"
+                  disabled={busy}
+                  onClick={() => enterDemo(account)}
+                >
+                  <Icon size={20} aria-hidden />
+                  {t(account.label)}
+                </button>
+              ))}
+            </div>
+          </section>
+          {showStaff && (
             <div className="demo">
               <p>
                 <KeyRound size={15} aria-hidden /> {t('Demo accounts')}
               </p>
               <div className="chips">
-                {demoAccounts.map((account) => (
+                {staffAccounts.map((account) => (
                   <button
                     key={account.email}
                     type="button"
                     className="chip"
                     disabled={busy}
-                    onClick={() => {
-                      setMode('signIn');
-                      setEmail(account.email);
-                      setPassword(account.password);
-                      void submit(account.email, account.password, 'signIn');
-                    }}
+                    onClick={() => enterDemo(account)}
                   >
                     {t(account.label)}
                   </button>

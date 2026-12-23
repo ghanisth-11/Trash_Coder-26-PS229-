@@ -121,6 +121,7 @@ export const mr: Record<string, string> = {
   Email: 'ईमेल',
   Password: 'पासवर्ड',
   'At least 6 characters.': 'किमान 6 अक्षरे.',
+  'Try a demo account': 'डेमो खाते वापरून पहा',
   'Demo accounts': 'डेमो खाती',
   'That email and password do not match.': 'हा ईमेल आणि पासवर्ड जुळत नाहीत.',
   'No account uses that email. Create one instead.':

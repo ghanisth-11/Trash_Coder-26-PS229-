@@ -120,6 +120,7 @@ export const bn: Record<string, string> = {
   Email: 'ইমেল',
   Password: 'পাসওয়ার্ড',
   'At least 6 characters.': 'অন্তত 6টি অক্ষর।',
+  'Try a demo account': 'ডেমো অ্যাকাউন্ট ব্যবহার করে দেখুন',
   'Demo accounts': 'ডেমো অ্যাকাউন্ট',
   'That email and password do not match.': 'এই ইমেল ও পাসওয়ার্ড মিলছে না।',
   'No account uses that email. Create one instead.':

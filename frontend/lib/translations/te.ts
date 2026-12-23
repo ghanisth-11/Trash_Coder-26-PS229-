@@ -121,6 +121,7 @@ export const te: Record<string, string> = {
   Email: 'ఇమెయిల్',
   Password: 'పాస్‌వర్డ్',
   'At least 6 characters.': 'కనీసం 6 అక్షరాలు.',
+  'Try a demo account': 'డెమో ఖాతాను ప్రయత్నించండి',
   'Demo accounts': 'డెమో ఖాతాలు',
   'That email and password do not match.': 'ఈ ఇమెయిల్, పాస్‌వర్డ్ సరిపోలడం లేదు.',
   'No account uses that email. Create one instead.':
