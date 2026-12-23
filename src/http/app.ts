@@ -13,6 +13,7 @@ import {
   notFoundRoute,
   requestId,
   requestLog,
+  userLimit,
   type VerifyToken,
 } from './middleware.js';
 import { onboardingRoutes, profileRoutes } from './routes/auth.js';
@@ -21,6 +22,9 @@ import { personalRoutes } from './routes/personal.js';
 import { adminRoutes, operatorRoutes } from './routes/staff.js';
 import { dealRoutes, middlemanRoutes, recyclerRoutes } from './routes/trading.js';
 import { webhookRoutes } from './routes/webhook.js';
+
+/** Where the Capacitor Android app is served from (see frontend/capacitor.config.ts). */
+const ANDROID_APP_ORIGIN = 'https://localhost';
 
 export interface AppDependencies {
   store: Store;
@@ -44,7 +48,9 @@ export function createApp(deps: AppDependencies) {
   app.disable('x-powered-by');
   app.set('trust proxy', deps.trustProxyHops ?? 0);
   app.use(helmet());
-  app.use(cors({ origin: deps.corsOrigins ?? ['http://localhost:3001'] }));
+  app.use(
+    cors({ origin: [...(deps.corsOrigins ?? ['http://localhost:3001']), ANDROID_APP_ORIGIN] }),
+  );
   app.use(requestId, requestLog);
 
   app.get('/health', (_req, res) => {
@@ -60,7 +66,7 @@ export function createApp(deps: AppDependencies) {
     res.json({ categories });
   });
 
-  const auth = authenticate(deps.verifyToken);
+  const auth = [authenticate(deps.verifyToken), userLimit];
   app.use('/api', onboardingRoutes(services, auth));
   app.use('/api', auth, loadProfile(services));
   app.use('/api', profileRoutes(services));

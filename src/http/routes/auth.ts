@@ -4,12 +4,12 @@ import * as v from '../../validation.js';
 import { requireRole } from '../middleware.js';
 
 /** Routes for a signed-in person who may not have a profile yet. */
-export function onboardingRoutes(services: Services, authenticate: RequestHandler) {
+export function onboardingRoutes(services: Services, authenticate: RequestHandler[]) {
   const router = Router();
-  router.post('/auth/verify-token', authenticate, async (req, res) => {
+  router.post('/auth/verify-token', ...authenticate, async (req, res) => {
     res.json({ uid: req.identity.uid, profile: await services.users.touch(req.identity.uid) });
   });
-  router.post('/auth/profile', authenticate, async (req, res) => {
+  router.post('/auth/profile', ...authenticate, async (req, res) => {
     res.status(201).json(await services.users.create(req.identity, v.profile.parse(req.body)));
   });
   return router;

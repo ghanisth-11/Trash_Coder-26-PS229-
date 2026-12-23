@@ -47,9 +47,24 @@ const limitMessage = (message: string) => (req: Request) => ({
   error: { code: 'RATE_LIMITED', message, requestId: req.requestId },
 });
 
+/**
+ * Flood guard, applied before the token is checked. Behind Vercel and Render
+ * every visitor can arrive from the same proxy address, so this is shared by
+ * all of them and is deliberately high; `userLimit` is the everyday limit.
+ */
 export const apiLimit = rateLimit({
   windowMs: 60000,
-  limit: 120,
+  limit: 1500,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: limitMessage('Too many requests'),
+});
+
+/** Per account, so one busy person cannot lock everyone else out. */
+export const userLimit = rateLimit({
+  windowMs: 60000,
+  limit: 300,
+  keyGenerator: (req) => req.identity.uid,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: limitMessage('Too many requests'),

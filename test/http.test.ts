@@ -15,6 +15,36 @@ test('health and categories are public; everything else needs a token', async ()
   await request(app).get('/api/deals').set(as('nobody')).expect(401);
 });
 
+test('the Android app may call the API; unknown sites may not', async () => {
+  const { app } = await setup();
+  const preflight = (origin: string) =>
+    request(app)
+      .options('/api/auth/verify-token')
+      .set({ Origin: origin, 'Access-Control-Request-Method': 'POST' });
+  const android = await preflight('https://localhost');
+  assert.equal(android.headers['access-control-allow-origin'], 'https://localhost');
+  const other = await preflight('https://example.com');
+  assert.equal(other.headers['access-control-allow-origin'], undefined);
+});
+
+test('one busy account is limited without locking out anyone else', async () => {
+  const { app } = await setup();
+  const server = app.listen(0);
+  try {
+    const statuses = new Set<number>();
+    for (let i = 0; i < 31; i++) {
+      const batch = Array.from({ length: 10 }, () =>
+        request(server).get('/api/auth/me').set(as('new-busy')),
+      );
+      for (const response of await Promise.all(batch)) statuses.add(response.status);
+    }
+    assert.ok(statuses.has(429));
+    await request(server).get('/api/auth/me').set(as('seller')).expect(200);
+  } finally {
+    server.close();
+  }
+});
+
 test('onboarding creates a profile once; buyers start pending', async () => {
   const { app } = await setup();
   const fresh = await request(app)

@@ -92,7 +92,7 @@ npm run cap:sync
 npm run cap:android
 ```
 
-The mobile bundle defaults to the deployed API URL. To use another API deployment, set `MOBILE_API_BASE_URL` before `npm run cap:sync`. For a Capacitor Android app, add `https://localhost` to the backend's `CORS_ORIGINS` environment variable.
+The mobile bundle defaults to the deployed API URL. To use another API deployment, set `MOBILE_API_BASE_URL` before `npm run cap:sync`. The API always accepts the Android app's origin (`https://localhost`), so it needs no `CORS_ORIGINS` entry.
 
 ## Background worker and sign-in
 
@@ -292,7 +292,7 @@ No cloud resources or credentials were supplied, so live Firebase, Gemini, Cloud
 
 Firebase Admin is updated to 14.5 and Gaxios 6's UUID dependency is overridden to the patched CommonJS-compatible 11.1 line; Gaxios uses its unchanged `v4` API. Production dependencies have no reported npm audit vulnerabilities. Three moderate advisories remain in the development-only Firebase CLI/OpenTelemetry/PubSub dependency chain; avoid installing dev dependencies in the production image (`npm ci --omit=dev` after building). No unsupported major override is applied to that tooling.
 
-The implementation uses single-field Firestore queries and in-process filtering/pagination, suitable for the MVP. Large-scale shop geographic search, admin analytics and queue scans require indexed query design, rollups and a dedicated queue/search service. In-process rate limits need a shared store for horizontally scaled deployments. Chat messages use their own collection to avoid Firestore's per-document size limit.
+The implementation uses single-field Firestore queries and in-process filtering/pagination, suitable for the MVP. Large-scale shop geographic search, admin analytics and queue scans require indexed query design, rollups and a dedicated queue/search service. Requests are limited to 300 a minute per account, behind a flood guard of 1,500 a minute per network address (which visitors share when they arrive through one proxy). In-process rate limits need a shared store for horizontally scaled deployments. Chat messages use their own collection to avoid Firestore's per-document size limit.
 
 The PRD leaves minimum collector payout and reservation expiry open. Neither a payout floor nor automatic deal release is invented here. Priority tiers are self-selected as requested; paid tier entitlement checks must be added when billing is introduced. Active-user stats use a 30-day window and the last successful token-verification/profile update.
 
